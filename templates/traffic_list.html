@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Traffic - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1><i class="bi bi-signpost-split"></i> Traffic Information</h1>
+        <p class="text-muted">Monitor traffic incidents and news affecting hospital routes</p>
+    </div>
+    <form method="POST" action="{{ url_for('refresh_traffic') }}" style="display: inline;">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-arrow-clockwise"></i> Refresh Traffic
+        </button>
+    </form>
+</div>
+
+<!-- Traffic Incidents -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Active Traffic Incidents</h5>
+            </div>
+            <div class="card-body">
+                {% if incidents %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Severity</th>
+                                <th>Location</th>
+                                <th>Description</th>
+                                <th>Reported At</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for incident in incidents %}
+                            <tr>
+                                <td>
+                                    {% if incident.incident_type == 'accident' %}
+                                        <span class="badge bg-danger"><i class="bi bi-exclamation-circle"></i> Accident</span>
+                                    {% elif incident.incident_type == 'road_closure' %}
+                                        <span class="badge bg-warning text-dark"><i class="bi bi-x-circle"></i> Road Closure</span>
+                                    {% elif incident.incident_type == 'construction' %}
+                                        <span class="badge bg-info"><i class="bi bi-tools"></i> Construction</span>
+                                    {% elif incident.incident_type == 'congestion' %}
+                                        <span class="badge bg-secondary"><i class="bi bi-hourglass-split"></i> Congestion</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ incident.incident_type }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if incident.severity == 'high' %}
+                                        <span class="badge bg-danger">High</span>
+                                    {% elif incident.severity == 'medium' %}
+                                        <span class="badge bg-warning text-dark">Medium</span>
+                                    {% else %}
+                                        <span class="badge bg-info">Low</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if incident.location_lat and incident.location_lng %}
+                                        <a href="https://www.google.com/maps?q={{ incident.location_lat }},{{ incident.location_lng }}" 
+                                           target="_blank" class="text-decoration-none">
+                                            <i class="bi bi-geo-alt"></i> {{ incident.location_address or 'View on Map' }}
+                                        </a>
+                                    {% else %}
+                                        {{ incident.location_address or '-' }}
+                                    {% endif %}
+                                </td>
+                                <td>{{ incident.description }}</td>
+                                <td>{{ incident.reported_at }}</td>
+                                <td>
+                                    <span class="badge bg-success">{{ incident.status }}</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No active traffic incidents.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Traffic News -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-newspaper"></i> Traffic News</h5>
+            </div>
+            <div class="card-body">
+                {% if traffic_news %}
+                <div class="list-group">
+                    {% for news in traffic_news %}
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">
+                                {% if news.severity == 'high' %}
+                                    <span class="badge bg-danger me-2">High</span>
+                                {% elif news.severity == 'medium' %}
+                                    <span class="badge bg-warning text-dark me-2">Medium</span>
+                                {% else %}
+                                    <span class="badge bg-info me-2">Low</span>
+                                {% endif %}
+                                {{ news.title }}
+                            </h6>
+                            <small>{{ news.timestamp.strftime('%H:%M') if news.timestamp else '' }}</small>
+                        </div>
+                        <p class="mb-1">{{ news.description }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted">No traffic news available.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

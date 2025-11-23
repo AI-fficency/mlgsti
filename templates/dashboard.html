@@ -1,0 +1,478 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+{% set t = get_translations() %}
+<div class="page-header">
+    <h1><i class="bi bi-speedometer2"></i> {{ t.get('dashboard_title', 'Dashboard') }}</h1>
+    <p class="text-muted">Real-time overview of medical equipment and logistics</p>
+</div>
+
+<!-- Welcome Banner (only show if stats are low/empty) -->
+{% if stats.total_equipment == 0 %}
+<div class="alert alert-info alert-dismissible fade show" role="alert">
+    <div class="d-flex align-items-start">
+        <i class="bi bi-info-circle-fill me-3" style="font-size: 1.5rem; margin-top: 2px;"></i>
+        <div class="flex-grow-1">
+            <h5 class="alert-heading mb-2"><strong>Welcome to Medical Logistics Platform!</strong></h5>
+            <p class="mb-3">Your database is empty. Mock data will be generated automatically on first run, or you can start adding equipment and locations manually.</p>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ url_for('add_equipment') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-circle"></i> Add Your First Equipment
+                </a>
+                <a href="{{ url_for('add_location') }}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-geo-alt"></i> Add Location
+                </a>
+            </div>
+        </div>
+        <button type="button" class="btn-close ms-2" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Statistics Cards -->
+<div class="row">
+    <div class="col-md-3">
+        <div class="stat-card info">
+            <div class="stat-label">{{ t.get('total_equipment', 'Total Equipment') }}</div>
+            <div class="stat-value">{{ stats.total_equipment }}</div>
+            <small><i class="bi bi-box-seam"></i> {{ t.get('active_items', 'Active items') }}</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card success">
+            <div class="stat-label">{{ t.get('total_locations', 'Total Locations') }}</div>
+            <div class="stat-value">{{ stats.total_locations }}</div>
+            <small><i class="bi bi-geo-alt"></i> {{ t.get('active_locations', 'Active locations') }}</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card warning">
+            <div class="stat-label">{{ t.get('upcoming_maintenance', 'Upcoming Maintenance') }}</div>
+            <div class="stat-value">{{ stats.upcoming_maintenance }}</div>
+            <small><i class="bi bi-calendar-check"></i> {{ t.get('next_30_days', 'Next 30 days') }}</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card danger">
+            <div class="stat-label">{{ t.get('overdue_maintenance', 'Overdue Maintenance') }}</div>
+            <div class="stat-value">{{ stats.overdue_maintenance }}</div>
+            <small><i class="bi bi-exclamation-triangle"></i> {{ t.get('requires_attention', 'Requires attention') }}</small>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Equipment Without Location</div>
+            <div class="stat-value">{{ stats.equipment_without_location }}</div>
+            <small><i class="bi bi-question-circle"></i> Needs assignment</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card info">
+            <div class="stat-label">Recent Movements</div>
+            <div class="stat-value">{{ stats.recent_movements }}</div>
+            <small><i class="bi bi-arrow-left-right"></i> Last 7 days</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card warning">
+            <div class="stat-label">Low Stock Items</div>
+            <div class="stat-value">{{ stats.low_stock_items }}</div>
+            <small><i class="bi bi-exclamation-circle"></i> Needs restocking</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card success">
+            <div class="stat-label">Total Inventory Items</div>
+            <div class="stat-value">{{ stats.total_inventory_items }}</div>
+            <small><i class="bi bi-clipboard-data"></i> Tracked items</small>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-pie-chart"></i> Equipment by Category</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-bar-chart"></i> Equipment by Status</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Upcoming Maintenance -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="bi bi-calendar-exclamation"></i> Upcoming Maintenance (Next 30 Days)</h5>
+            </div>
+            <div class="card-body">
+                {% if upcoming_maintenance %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Equipment</th>
+                                <th>Type</th>
+                                <th>Scheduled Date</th>
+                                <th>Technician</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for maint in upcoming_maintenance %}
+                            <tr>
+                                <td>
+                                    <strong>{{ maint.equipment_name }}</strong><br>
+                                    <small class="text-muted">{{ maint.equipment_code }}</small>
+                                </td>
+                                <td>{{ maint.maintenance_type }}</td>
+                                <td>{{ maint.scheduled_date }}</td>
+                                <td>{{ maint.technician_name or 'Not assigned' }}</td>
+                                <td>
+                                    <span class="badge bg-warning text-dark">{{ maint.status }}</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No upcoming maintenance scheduled.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Movements -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-arrow-left-right"></i> Recent Equipment Movements</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_movements %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Equipment</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Moved By</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movement in recent_movements %}
+                            <tr>
+                                <td><strong>{{ movement.equipment_name }}</strong></td>
+                                <td>{{ movement.from_location_name or 'Unknown' }}</td>
+                                <td>{{ movement.to_location_name }}</td>
+                                <td>{{ movement.moved_by }}</td>
+                                <td>{{ movement.moved_at }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No recent movements.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Weather Alerts -->
+{% if active_alerts %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card border-danger">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Active Weather Alerts</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for alert in active_alerts[:4] %}
+                    <div class="col-md-3 mb-3">
+                        <div class="alert alert-{% if alert.severity == 'high' %}danger{% elif alert.severity == 'moderate' %}warning{% else %}info{% endif %} mb-0">
+                            <h6>
+                                {% if alert.alert_type == 'flood' %}
+                                    <i class="bi bi-droplet"></i> Flood
+                                {% elif alert.alert_type == 'rain' %}
+                                    <i class="bi bi-cloud-rain"></i> Rain
+                                {% elif alert.alert_type == 'wind' %}
+                                    <i class="bi bi-wind"></i> Wind
+                                {% elif alert.alert_type == 'heatwave' %}
+                                    <i class="bi bi-thermometer-high"></i> Heatwave
+                                {% endif %}
+                            </h6>
+                            <small><strong>{{ alert.location_name or 'Unknown' }}</strong></small><br>
+                            <small>{{ alert.description[:50] }}{% if alert.description|length > 50 %}...{% endif %}</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="text-center mt-2">
+                    <a href="{{ url_for('alerts_list') }}" class="btn btn-sm btn-outline-danger">View All Alerts</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Adaptive Responses -->
+{% if alert_responses %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-lightbulb"></i> Recommended Actions</h5>
+            </div>
+            <div class="card-body">
+                {% for response in alert_responses[:3] %}
+                <div class="alert alert-{% if response.priority == 'critical' %}danger{% elif response.priority == 'high' %}warning{% else %}info{% endif %}">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <strong>
+                                {% if response.alert_type == 'flood' %}
+                                    <i class="bi bi-droplet"></i> Flood Response
+                                {% elif response.alert_type == 'rain' %}
+                                    <i class="bi bi-cloud-rain"></i> Rain Response
+                                {% elif response.alert_type == 'wind' %}
+                                    <i class="bi bi-wind"></i> Wind Response
+                                {% elif response.alert_type == 'heatwave' %}
+                                    <i class="bi bi-thermometer-high"></i> Heatwave Response
+                                {% endif %}
+                            </strong>
+                            <p class="mb-0 mt-2">{{ response.recommendation }}</p>
+                            <small class="text-muted">Affected: {{ response.affected_locations or 'Multiple locations' }}</small>
+                        </div>
+                        <span class="badge bg-{% if response.priority == 'critical' %}danger{% elif response.priority == 'high' %}warning{% else %}info{% endif %}">
+                            {{ response.priority|upper }}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+                <div class="text-center">
+                    <a href="{{ url_for('alerts_list') }}" class="btn btn-sm btn-outline-info">View All Recommendations</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Vehicles Status -->
+{% if vehicles %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-truck"></i> Vehicle Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for vehicle in vehicles[:4] %}
+                    <div class="col-md-3 mb-3">
+                        <div class="card border-primary">
+                            <div class="card-body">
+                                <h6 class="card-title">{{ vehicle.name }}</h6>
+                                <p class="card-text mb-1">
+                                    <small class="text-muted">{{ vehicle.vehicle_type }}</small><br>
+                                    <span class="badge bg-{% if vehicle.status == 'available' %}success{% elif vehicle.status == 'in_use' %}warning{% else %}danger{% endif %}">
+                                        {{ vehicle.status }}
+                                    </span>
+                                </p>
+                                {% if vehicle.current_location_lat and vehicle.current_location_lng %}
+                                <a href="https://www.google.com/maps?q={{ vehicle.current_location_lat }},{{ vehicle.current_location_lng }}" 
+                                   target="_blank" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-geo-alt"></i> View Location
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="text-center mt-2">
+                    <a href="{{ url_for('vehicles_list') }}" class="btn btn-sm btn-outline-primary">View All Vehicles</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Traffic Incidents -->
+{% if traffic_incidents %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="bi bi-signpost-split"></i> Traffic Incidents</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    {% for incident in traffic_incidents[:3] %}
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">
+                                <span class="badge bg-{% if incident.severity == 'high' %}danger{% elif incident.severity == 'medium' %}warning{% else %}info{% endif %} me-2">
+                                    {{ incident.incident_type|replace('_', ' ')|title }}
+                                </span>
+                                {{ incident.description }}
+                            </h6>
+                            <small>{{ incident.reported_at }}</small>
+                        </div>
+                        <p class="mb-0"><small class="text-muted">{{ incident.location_address or 'Unknown location' }}</small></p>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="text-center mt-2">
+                    <a href="{{ url_for('traffic_list') }}" class="btn btn-sm btn-outline-warning">View All Traffic Info</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function() {
+        'use strict';
+        
+        // Category Chart
+        var categoryData = {{ stats.equipment_by_category | tojson | safe }};
+        var categoryCtx = document.getElementById('categoryChart');
+        
+        if (categoryCtx && categoryData && Object.keys(categoryData).length > 0) {
+            categoryCtx = categoryCtx.getContext('2d');
+            new Chart(categoryCtx, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(categoryData),
+                    datasets: [{
+                        data: Object.values(categoryData),
+                        backgroundColor: [
+                            '#667eea', '#764ba2', '#f093fb', '#4facfe',
+                            '#00f2fe', '#43e97b', '#fa709a', '#fee140'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    var label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    label += context.parsed + ' items';
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Status Chart
+        var statusData = {{ stats.equipment_by_status | tojson | safe }};
+        var statusCtx = document.getElementById('statusChart');
+        
+        if (statusCtx && statusData && Object.keys(statusData).length > 0) {
+            statusCtx = statusCtx.getContext('2d');
+            new Chart(statusCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(statusData).map(function(s) {
+                        return s.charAt(0).toUpperCase() + s.slice(1);
+                    }),
+                    datasets: [{
+                        label: 'Equipment Count',
+                        data: Object.values(statusData),
+                        backgroundColor: [
+                            '#28a745',
+                            '#ffc107',
+                            '#6c757d',
+                            '#dc3545'
+                        ],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Auto-refresh stats every 30 seconds
+        setInterval(function() {
+            fetch('/api/stats')
+                .then(function(response) {
+                    return response.json();
+                })
+                .then(function(data) {
+                    var statValues = document.querySelectorAll('.stat-value');
+                    if (statValues.length >= 4) {
+                        statValues[0].textContent = data.total_equipment || 0;
+                        statValues[1].textContent = data.total_locations || 0;
+                        statValues[2].textContent = data.upcoming_maintenance || 0;
+                        statValues[3].textContent = data.overdue_maintenance || 0;
+                    }
+                })
+                .catch(function(err) {
+                    console.log('Stats refresh failed:', err);
+                });
+        }, 30000);
+    })();
+</script>
+{% endblock %}
+

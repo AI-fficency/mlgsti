@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Emergency Dispatch - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-telephone-fill"></i> Emergency Dispatch System</h1>
+    <p class="text-muted">Send emergency notifications to other institutions</p>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Create Emergency Alert</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('send_emergency_dispatch') }}">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Emergency Type <span class="text-danger">*</span></label>
+                            <select class="form-select" name="emergency_type" required>
+                                <option value="">Select Type</option>
+                                <option value="Medical Emergency">Medical Emergency</option>
+                                <option value="Natural Disaster">Natural Disaster</option>
+                                <option value="Equipment Failure">Equipment Failure</option>
+                                <option value="Transport Emergency">Transport Emergency</option>
+                                <option value="Mass Casualty">Mass Casualty</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Severity <span class="text-danger">*</span></label>
+                            <select class="form-select" name="severity" required>
+                                <option value="low">Low</option>
+                                <option value="medium">Medium</option>
+                                <option value="high">High</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Location <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="location" 
+                               placeholder="e.g., Emergency Room, Building A, Floor 2" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description <span class="text-danger">*</span></label>
+                        <textarea class="form-control" name="description" rows="4" 
+                                  placeholder="Describe the emergency situation..." required></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Required Actions</label>
+                        <textarea class="form-control" name="actions" rows="3" 
+                                  placeholder="Specify what actions are needed from the receiving institutions..."></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Select Recipients</label>
+                        <div class="border p-3 rounded">
+                            {% for contact in contacts %}
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" 
+                                       name="contact_{{ contact.institution.replace(' ', '_') }}" 
+                                       id="contact_{{ loop.index }}" 
+                                       value="1" checked>
+                                <label class="form-check-label" for="contact_{{ loop.index }}">
+                                    <strong>{{ contact.institution }}</strong><br>
+                                    <small class="text-muted">
+                                        <i class="bi bi-person"></i> {{ contact.contact_name }} | 
+                                        <i class="bi bi-telephone"></i> {{ contact.phone }} | 
+                                        <i class="bi bi-envelope"></i> {{ contact.email }}<br>
+                                        Specialty: {{ contact.specialty }}
+                                    </small>
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i> 
+                        <strong>Warning:</strong> This will send emergency notifications via email and log phone calls to all selected contacts.
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('index') }}" class="btn btn-secondary">
+                            <i class="bi bi-arrow-left"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-send"></i> Send Emergency Dispatch
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-info-circle"></i> Emergency Contacts</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">The following institutions will receive notifications:</p>
+                <ul class="list-group">
+                    {% for contact in contacts %}
+                    <li class="list-group-item">
+                        <strong>{{ contact.institution }}</strong><br>
+                        <small>
+                            <i class="bi bi-telephone"></i> {{ contact.phone }}<br>
+                            <i class="bi bi-envelope"></i> {{ contact.email }}<br>
+                            <span class="badge bg-secondary">{{ contact.specialty }}</span>
+                        </small>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="bi bi-lightbulb"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <a href="{{ url_for('vehicles_map') }}" class="btn btn-outline-primary w-100 mb-2">
+                    <i class="bi bi-map"></i> View Vehicle Locations
+                </a>
+                <a href="{{ url_for('alerts_list') }}" class="btn btn-outline-warning w-100 mb-2">
+                    <i class="bi bi-exclamation-triangle"></i> Weather Alerts
+                </a>
+                <a href="{{ url_for('traffic_list') }}" class="btn btn-outline-info w-100">
+                    <i class="bi bi-signpost-split"></i> Traffic Information
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

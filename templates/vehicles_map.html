@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Vehicle Map View - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1><i class="bi bi-geo-alt-fill"></i> Vehicle Map View</h1>
+        <p class="text-muted">Real-time location of ambulances and medical vehicles</p>
+    </div>
+    <a href="{{ url_for('fleet_insights') }}" class="btn btn-outline-primary">
+        <i class="bi bi-graph-up"></i> Fleet Insights
+    </a>
+</div>
+
+<!-- Map Container -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-map"></i> Vehicle Locations</h5>
+            </div>
+            <div class="card-body p-0">
+                <div id="vehicleMap" style="height: 600px; width: 100%; border-radius: 0 0 8px 8px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicle List -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-list-ul"></i> Vehicles on Map</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Vehicle</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Driver</th>
+                                <th>Location</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for vehicle in vehicles %}
+                            <tr>
+                                <td><strong>{{ vehicle.name }}</strong><br><small>{{ vehicle.vehicle_id }}</small></td>
+                                <td><span class="badge bg-info">{{ vehicle.type }}</span></td>
+                                <td>
+                                    {% if vehicle.status == 'available' %}
+                                        <span class="badge bg-success">{{ vehicle.status }}</span>
+                                    {% elif vehicle.status == 'in_use' %}
+                                        <span class="badge bg-warning text-dark">{{ vehicle.status }}</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">{{ vehicle.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ vehicle.driver or 'Not assigned' }}</td>
+                                <td>
+                                    <a href="https://www.google.com/maps?q={{ vehicle.lat }},{{ vehicle.lng }}" 
+                                       target="_blank" class="text-decoration-none">
+                                        <i class="bi bi-geo-alt"></i> View on Google Maps
+                                    </a>
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" 
+                                            onclick="focusVehicle({{ vehicle.lat }}, {{ vehicle.lng }}, '{{ vehicle.name }}')">
+                                        <i class="bi bi-crosshair"></i> Focus
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script>
+(function() {
+    'use strict';
+    
+    var vehicles = {{ vehicles | tojson | safe }};
+    var map;
+    var markers = [];
+    
+    // Initialize map using Leaflet
+    if (vehicles && vehicles.length > 0) {
+        map = L.map('vehicleMap').setView([vehicles[0].lat, vehicles[0].lng], 12);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        // Add markers for each vehicle
+        vehicles.forEach(function(vehicle) {
+            var iconColor = 'blue';
+            if (vehicle.type.toLowerCase().includes('ambulance')) {
+                iconColor = 'red';
+            } else if (vehicle.type.toLowerCase().includes('medical')) {
+                iconColor = 'blue';
+            } else {
+                iconColor = 'green';
+            }
+            
+            // Create custom icon
+            var icon = L.divIcon({
+                className: 'vehicle-marker',
+                html: '<div style="background-color: ' + iconColor + '; width: 30px; height: 30px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+            
+            var marker = L.marker([vehicle.lat, vehicle.lng], {icon: icon}).addTo(map);
+            
+            var infoContent = '<div style="padding: 10px; min-width: 200px;">' +
+                '<h6><strong>' + vehicle.name + '</strong></h6>' +
+                '<p><strong>Type:</strong> ' + vehicle.type + '<br>' +
+                '<strong>Status:</strong> ' + vehicle.status + '<br>' +
+                '<strong>ID:</strong> ' + vehicle.vehicle_id + '<br>' +
+                '<strong>Driver:</strong> ' + (vehicle.driver || 'Not assigned') + '<br>' +
+                '<strong>Address:</strong> ' + (vehicle.address || 'Unknown') + '</p>' +
+                '<a href="https://www.openstreetmap.org/?mlat=' + vehicle.lat + '&mlon=' + vehicle.lng + '#map=15/' + vehicle.lat + '/' + vehicle.lng + '" target="_blank" class="btn btn-sm btn-primary">View on Map</a>' +
+                '</div>';
+            
+            marker.bindPopup(infoContent);
+            
+            // Add animation for in-use vehicles
+            if (vehicle.status === 'in_use') {
+                marker.setIcon(L.divIcon({
+                    className: 'vehicle-marker-pulse',
+                    html: '<div style="background-color: orange; width: 30px; height: 30px; border-radius: 50%; border: 3px solid white; animation: pulse 2s infinite;"></div>',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                }));
+            }
+            
+            markers.push(marker);
+        });
+    } else {
+        document.getElementById('vehicleMap').innerHTML = 
+            '<div class="alert alert-info text-center p-5">No vehicle location data available</div>';
+    }
+    
+    // Focus on specific vehicle
+    window.focusVehicle = function(lat, lng, name) {
+        if (map) {
+            map.setView([lat, lng], 15);
+            
+            // Find and open popup for this vehicle
+            markers.forEach(function(marker) {
+                var markerLat = marker.getLatLng().lat;
+                var markerLng = marker.getLatLng().lng;
+                if (Math.abs(markerLat - lat) < 0.0001 && Math.abs(markerLng - lng) < 0.0001) {
+                    marker.openPopup();
+                }
+            });
+        }
+    };
+})();
+</script>
+{% endblock %}
+

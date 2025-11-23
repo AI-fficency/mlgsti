@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Search - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-search"></i> Search</h1>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('search') }}">
+            <div class="input-group">
+                <input type="text" class="form-control form-control-lg" 
+                       name="q" value="{{ query }}" 
+                       placeholder="Search equipment, locations, serial numbers...">
+                <button class="btn btn-primary" type="submit">
+                    <i class="bi bi-search"></i> Search
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if results %}
+<div class="row">
+    {% if results.equipment %}
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-box-seam"></i> Equipment Results ({{ results.equipment|length }})</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    {% for eq in results.equipment %}
+                    <a href="{{ url_for('equipment_detail', equipment_id=eq.id) }}" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ eq.name }}</h6>
+                            <span class="badge bg-info">{{ eq.category }}</span>
+                        </div>
+                        <p class="mb-1">
+                            <small>ID: {{ eq.equipment_id }}</small>
+                            {% if eq.serial_number %}
+                            <br><small>Serial: {{ eq.serial_number }}</small>
+                            {% endif %}
+                        </p>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    {% if results.locations %}
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-geo-alt"></i> Location Results ({{ results.locations|length }})</h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    {% for loc in results.locations %}
+                    <a href="{{ url_for('location_detail', location_id=loc.id) }}" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ loc.name }}</h6>
+                            <span class="badge bg-info">{{ loc.location_type }}</span>
+                        </div>
+                        <p class="mb-1">
+                            <small>Code: {{ loc.location_code }}</small>
+                            {% if loc.department %}
+                            <br><small>Department: {{ loc.department }}</small>
+                            {% endif %}
+                        </p>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if not results.equipment and not results.locations %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-search" style="font-size: 3rem; color: #ccc;"></i>
+        <p class="text-muted mt-3">No results found for "{{ query }}"</p>
+    </div>
+</div>
+{% endif %}
+
+{% elif query %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-search" style="font-size: 3rem; color: #ccc;"></i>
+        <p class="text-muted mt-3">No results found for "{{ query }}"</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+

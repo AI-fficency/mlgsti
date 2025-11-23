@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form_action == 'add' %}Add Location{% else %}Edit Location{% endif %} - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>
+        <i class="bi bi-{% if form_action == 'add' %}plus-circle{% else %}pencil{% endif %}"></i>
+        {% if form_action == 'add' %}Add New Location{% else %}Edit Location{% endif %}
+    </h1>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Location Code <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="location_code" 
+                                   value="{{ location.location_code if location else '' }}" required>
+                            <small class="form-text text-muted">Unique code for this location</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="name" 
+                                   value="{{ location.name if location else '' }}" required>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Building</label>
+                            <input type="text" class="form-control" name="building" 
+                                   value="{{ location.building if location else '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Floor</label>
+                            <input type="text" class="form-control" name="floor" 
+                                   value="{{ location.floor if location else '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Room Number</label>
+                            <input type="text" class="form-control" name="room_number" 
+                                   value="{{ location.room_number if location else '' }}">
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Department</label>
+                            <input type="text" class="form-control" name="department" 
+                                   value="{{ location.department if location else '' }}"
+                                   placeholder="e.g., Emergency, ICU, Surgery">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Location Type <span class="text-danger">*</span></label>
+                            <select class="form-select" name="location_type" required>
+                                <option value="">Select Type</option>
+                                <option value="Patient Room" {% if location and location.location_type == 'Patient Room' %}selected{% endif %}>Patient Room</option>
+                                <option value="Treatment Room" {% if location and location.location_type == 'Treatment Room' %}selected{% endif %}>Treatment Room</option>
+                                <option value="Operating Room" {% if location and location.location_type == 'Operating Room' %}selected{% endif %}>Operating Room</option>
+                                <option value="Storage" {% if location and location.location_type == 'Storage' %}selected{% endif %}>Storage</option>
+                                <option value="Laboratory" {% if location and location.location_type == 'Laboratory' %}selected{% endif %}>Laboratory</option>
+                                <option value="Office" {% if location and location.location_type == 'Office' %}selected{% endif %}>Office</option>
+                                <option value="Other" {% if location and location.location_type == 'Other' %}selected{% endif %}>Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Capacity</label>
+                            <input type="number" class="form-control" name="capacity" 
+                                   value="{{ location.capacity if location else '' }}"
+                                   placeholder="Maximum capacity">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" name="notes" rows="3">{{ location.notes if location else '' }}</textarea>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('locations_list') }}" class="btn btn-secondary">
+                            <i class="bi bi-arrow-left"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> {% if form_action == 'add' %}Add Location{% else %}Update Location{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Location Insights - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-map"></i> Location Insights</h1>
+    <p class="text-muted">GPS coordinates, weather risks, traffic risks, and accessibility scores</p>
+</div>
+
+<div class="row">
+    {% for location in locations %}
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-geo-alt"></i> {{ location.name }}
+                    <small class="ms-2">({{ location.location_code }})</small>
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if location.insights %}
+                <table class="table table-borderless">
+                    <tr>
+                        <th width="40%">GPS Coordinates:</th>
+                        <td>
+                            {% if location.insights.latitude and location.insights.longitude %}
+                                <a href="https://www.google.com/maps?q={{ location.insights.latitude }},{{ location.insights.longitude }}" 
+                                   target="_blank" class="text-decoration-none">
+                                    <i class="bi bi-geo-alt-fill"></i> 
+                                    {{ "%.6f"|format(location.insights.latitude) }}, {{ "%.6f"|format(location.insights.longitude) }}
+                                </a>
+                            {% else %}
+                                <span class="text-muted">Not set</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Address:</th>
+                        <td>{{ location.insights.address or '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Weather Risk:</th>
+                        <td>
+                            {% if location.insights.weather_risk_level == 'high' %}
+                                <span class="badge bg-danger">High</span>
+                            {% elif location.insights.weather_risk_level == 'medium' %}
+                                <span class="badge bg-warning text-dark">Medium</span>
+                            {% else %}
+                                <span class="badge bg-success">Low</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Traffic Risk:</th>
+                        <td>
+                            {% if location.insights.traffic_risk_level == 'high' %}
+                                <span class="badge bg-danger">High</span>
+                            {% elif location.insights.traffic_risk_level == 'medium' %}
+                                <span class="badge bg-warning text-dark">Medium</span>
+                            {% else %}
+                                <span class="badge bg-success">Low</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Accessibility Score:</th>
+                        <td>
+                            <div class="progress" style="height: 25px;">
+                                <div class="progress-bar {% if location.insights.accessibility_score >= 80 %}bg-success{% elif location.insights.accessibility_score >= 50 %}bg-warning{% else %}bg-danger{% endif %}" 
+                                     role="progressbar" 
+                                     style="width: {{ location.insights.accessibility_score }}%"
+                                     aria-valuenow="{{ location.insights.accessibility_score }}" 
+                                     aria-valuemin="0" 
+                                     aria-valuemax="100">
+                                    {{ location.insights.accessibility_score }}%
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Last Updated:</th>
+                        <td>{{ location.insights.last_updated or '-' }}</td>
+                    </tr>
+                </table>
+                {% else %}
+                <p class="text-muted">No insights available. <button class="btn btn-sm btn-primary" onclick="showUpdateForm({{ location.id }})">Add Insights</button></p>
+                {% endif %}
+                
+                <button class="btn btn-sm btn-outline-primary" onclick="showUpdateForm({{ location.id }})">
+                    <i class="bi bi-pencil"></i> Update Insights
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Update Insights Modal -->
+<div class="modal fade" id="updateInsightsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Location Insights</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="updateInsightsForm" method="POST">
+                <div class="modal-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Latitude</label>
+                            <input type="number" step="0.000001" class="form-control" name="latitude" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Longitude</label>
+                            <input type="number" step="0.000001" class="form-control" name="longitude" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <input type="text" class="form-control" name="address">
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Weather Risk Level</label>
+                            <select class="form-select" name="weather_risk_level">
+                                <option value="low">Low</option>
+                                <option value="medium">Medium</option>
+                                <option value="high">High</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Traffic Risk Level</label>
+                            <select class="form-select" name="traffic_risk_level">
+                                <option value="low">Low</option>
+                                <option value="medium">Medium</option>
+                                <option value="high">High</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Accessibility Score (0-100)</label>
+                        <input type="number" min="0" max="100" class="form-control" name="accessibility_score" value="100" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Insights</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showUpdateForm(locationId) {
+    const form = document.getElementById('updateInsightsForm');
+    form.action = '/location-insights/' + locationId + '/update';
+    const modal = new bootstrap.Modal(document.getElementById('updateInsightsModal'));
+    modal.show();
+}
+</script>
+{% endblock %}
+

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1><i class="bi bi-tools"></i> Maintenance Management</h1>
+        <p class="text-muted">Track equipment maintenance and repairs</p>
+    </div>
+    <a href="{{ url_for('add_maintenance') }}" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Add Maintenance Record
+    </a>
+</div>
+
+<!-- Filter Section -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Filter by Equipment</label>
+                <select name="equipment_id" class="form-select" onchange="this.form.submit()">
+                    <option value="">All Equipment</option>
+                    {% for eq in equipment_list %}
+                    <option value="{{ eq.id }}" 
+                            {% if request.args.get('equipment_id')|int == eq.id %}selected{% endif %}>
+                        {{ eq.name }} ({{ eq.equipment_id }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Maintenance Table -->
+<div class="card">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> Maintenance Records</h5>
+    </div>
+    <div class="card-body">
+        {% if maintenance %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Equipment</th>
+                        <th>Type</th>
+                        <th>Scheduled Date</th>
+                        <th>Performed Date</th>
+                        <th>Technician</th>
+                        <th>Cost</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for maint in maintenance %}
+                    <tr>
+                        <td>
+                            <strong>{{ maint.equipment_name or 'Unknown' }}</strong><br>
+                            <small class="text-muted">{{ maint.equipment_code or '' }}</small>
+                        </td>
+                        <td>{{ maint.maintenance_type }}</td>
+                        <td>
+                            {{ maint.scheduled_date or '-' }}
+                            {% if maint.scheduled_date and maint.status == 'scheduled' %}
+                                {% set sched_date = maint.scheduled_date.split(' ')[0] if ' ' in maint.scheduled_date else maint.scheduled_date %}
+                                {% if sched_date < current_date|string %}
+                                    <span class="badge bg-danger">Overdue</span>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                        <td>{{ maint.performed_date or '-' }}</td>
+                        <td>{{ maint.technician_name or 'Not assigned' }}</td>
+                        <td>{{ maint.cost | currency if maint.cost else '-' }}</td>
+                        <td>
+                            {% if maint.status == 'completed' %}
+                                <span class="badge bg-success">{{ maint.status }}</span>
+                            {% elif maint.status == 'scheduled' %}
+                                <span class="badge bg-warning text-dark">{{ maint.status }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ maint.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if maint.status == 'scheduled' %}
+                            <form method="POST" action="{{ url_for('complete_maintenance', maintenance_id=maint.id) }}" 
+                                  style="display: inline;" onsubmit="return confirm('Mark this maintenance as completed?')">
+                                <button type="submit" class="btn btn-sm btn-success" title="Mark Complete">
+                                    <i class="bi bi-check-circle"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">No maintenance records found. <a href="{{ url_for('add_maintenance') }}">Add a maintenance record</a></p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

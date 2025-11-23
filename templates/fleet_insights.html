@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Fleet Insights - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-graph-up"></i> Vehicle Fleet Insights</h1>
+    <p class="text-muted">Analytics and heat map visualization</p>
+</div>
+
+<!-- Fleet Statistics -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stat-card info">
+            <div class="stat-label">Total Vehicles</div>
+            <div class="stat-value">{{ fleet_stats.total_vehicles }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card success">
+            <div class="stat-label">Available</div>
+            <div class="stat-value">{{ fleet_stats.available }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card warning">
+            <div class="stat-label">In Use</div>
+            <div class="stat-value">{{ fleet_stats.in_use }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card danger">
+            <div class="stat-label">Maintenance</div>
+            <div class="stat-value">{{ fleet_stats.maintenance }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Fleet by Type Chart -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-pie-chart"></i> Fleet by Type</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="fleetTypeChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-bar-chart"></i> Fleet by Status</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="fleetStatusChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Heat Map -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-map"></i> Vehicle Location Heat Map</h5>
+            </div>
+            <div class="card-body p-0">
+                <div id="heatmap" style="height: 600px; width: 100%; border-radius: 0 0 8px 8px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+(function() {
+    'use strict';
+    
+    // Fleet by Type Chart
+    var fleetTypeData = {{ fleet_stats.by_type | tojson | safe }};
+    var fleetTypeCtx = document.getElementById('fleetTypeChart');
+    
+    if (fleetTypeCtx && fleetTypeData && Object.keys(fleetTypeData).length > 0) {
+        fleetTypeCtx = fleetTypeCtx.getContext('2d');
+        new Chart(fleetTypeCtx, {
+            type: 'pie',
+            data: {
+                labels: Object.keys(fleetTypeData),
+                datasets: [{
+                    data: Object.values(fleetTypeData),
+                    backgroundColor: ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#00f2fe']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true
+            }
+        });
+    }
+    
+    // Fleet by Status Chart
+    var fleetStatusData = {
+        'Available': {{ fleet_stats.available }},
+        'In Use': {{ fleet_stats.in_use }},
+        'Maintenance': {{ fleet_stats.maintenance }}
+    };
+    var fleetStatusCtx = document.getElementById('fleetStatusChart');
+    
+    if (fleetStatusCtx) {
+        fleetStatusCtx = fleetStatusCtx.getContext('2d');
+        new Chart(fleetStatusCtx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(fleetStatusData),
+                datasets: [{
+                    label: 'Vehicles',
+                    data: Object.values(fleetStatusData),
+                    backgroundColor: ['#28a745', '#ffc107', '#dc3545']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+    
+    // Heat Map using Leaflet
+    var vehicleLocations = {{ vehicle_locations | tojson | safe }};
+    
+    if (vehicleLocations && vehicleLocations.length > 0) {
+        // Initialize map
+        var map = L.map('heatmap').setView([vehicleLocations[0].lat, vehicleLocations[0].lng], 12);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        // Create heat map data
+        var heatmapData = vehicleLocations.map(function(v) {
+            return [v.lat, v.lng, 1]; // [lat, lng, intensity]
+        });
+        
+        // Add heat map layer
+        var heat = L.heatLayer(heatmapData, {
+            radius: 25,
+            blur: 15,
+            maxZoom: 17,
+            gradient: {
+                0.0: 'blue',
+                0.5: 'yellow',
+                1.0: 'red'
+            }
+        }).addTo(map);
+        
+        // Add markers for each vehicle
+        vehicleLocations.forEach(function(vehicle) {
+            var iconColor = vehicle.status === 'available' ? 'green' :
+                           vehicle.status === 'in_use' ? 'orange' : 'red';
+            
+            var icon = L.divIcon({
+                className: 'vehicle-marker',
+                html: '<div style="background-color: ' + iconColor + '; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white;"></div>',
+                iconSize: [20, 20]
+            });
+            
+            var marker = L.marker([vehicle.lat, vehicle.lng], {icon: icon}).addTo(map);
+            
+            marker.bindPopup('<div><strong>' + vehicle.name + '</strong><br>' +
+                           'Type: ' + vehicle.type + '<br>' +
+                           'Status: ' + vehicle.status + '<br>' +
+                           'ID: ' + vehicle.vehicle_id + '</div>');
+        });
+    } else {
+        document.getElementById('heatmap').innerHTML = 
+            '<div class="alert alert-info text-center p-5">No vehicle location data available</div>';
+    }
+})();
+</script>
+{% endblock %}
+

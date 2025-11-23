@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Locations - Medical Logistics Platform{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1><i class="bi bi-geo-alt"></i> Location Management</h1>
+        <p class="text-muted">Manage hospital locations and departments</p>
+    </div>
+    <a href="{{ url_for('add_location') }}" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Add Location
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> Locations List</h5>
+    </div>
+    <div class="card-body">
+        {% if locations %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Location Code</th>
+                        <th>Name</th>
+                        <th>Building</th>
+                        <th>Floor</th>
+                        <th>Room</th>
+                        <th>Department</th>
+                        <th>Type</th>
+                        <th>Equipment Count</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for location in locations %}
+                    <tr>
+                        <td><strong>{{ location.location_code }}</strong></td>
+                        <td>{{ location.name }}</td>
+                        <td>{{ location.building or '-' }}</td>
+                        <td>{{ location.floor or '-' }}</td>
+                        <td>{{ location.room_number or '-' }}</td>
+                        <td><span class="badge bg-info">{{ location.department or '-' }}</span></td>
+                        <td>{{ location.location_type }}</td>
+                        <td>
+                            <span class="badge bg-success">{{ location.equipment_count }}</span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('location_detail', location_id=location.id) }}" 
+                               class="btn btn-sm btn-outline-primary" title="View">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">No locations found. <a href="{{ url_for('add_location') }}">Add your first location</a></p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
